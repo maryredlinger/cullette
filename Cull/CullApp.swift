@@ -12,6 +12,8 @@ struct CullApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                // Cull is a dark-mode-only app.
+                .preferredColorScheme(.dark)
         }
     }
 }
