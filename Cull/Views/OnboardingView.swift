@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Shown on first launch (and from the ? button) to explain how Cull works.
 struct OnboardingView: View {
-    /// First launch says "Get culling"; reopening from ? just says "Got it".
+    /// First launch says "Spin the wheel"; reopening from ? just says "Got it".
     var isFirstLaunch = true
     let onDone: () -> Void
 
@@ -12,14 +12,7 @@ struct OnboardingView: View {
         GeometryReader { geometry in
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                Image("CullName")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: 40)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel("Cull")
-
-                Text("How Cull works")
+                Text("How Cullette works")
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
                     .foregroundStyle(titleColor)
 
@@ -59,7 +52,7 @@ struct OnboardingView: View {
                 Button {
                     onDone()
                 } label: {
-                    Text(isFirstLaunch ? "Get culling" : "Got it")
+                    Text(isFirstLaunch ? "Spin the wheel" : "Got it")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }

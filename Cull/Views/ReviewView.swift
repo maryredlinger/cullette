@@ -262,7 +262,7 @@ struct ReviewView: View {
                     // choice, not an error: stay here with selections intact.
                 } else {
                     deletionError = """
-                    Cull couldn't delete these photos right now.
+                    Cullette couldn't delete these photos right now.
 
                     Nothing was removed and your selections are still here. Please try again in a moment.
                     """

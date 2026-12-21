@@ -1,6 +1,6 @@
-# Cull
+# Cullette
 
-An iPhone app for cleaning up your photo library. Swipe through your photos one at a time: swipe right to keep, left to mark for deletion. Then check what you marked and delete it all at once.
+An iPhone app for cleaning up your photo library, one spin at a time. Swipe through your photos one at a time: swipe right to keep, left to mark for deletion. Then check what you marked and delete it all at once.
 
 Deleted photos go to **Recently Deleted** in the Photos app, so you can get them back for 30 days. Your photos never leave the phone.
 
@@ -28,7 +28,7 @@ Cull/
 │   ├── PhotoView        The swipeable full-screen photo
 │   ├── PhotoPreviewView Full-size photo with zoom
 │   ├── ReviewView       Check marked photos before deleting
-│   └── OnboardingView   "How Cull works"
+│   └── OnboardingView   "How Cullette works"
 ├── Services/
 │   └── PhotoLoader      Loading, prefetching and size estimates
 ├── Styling/

@@ -42,6 +42,12 @@ struct ContentView: View {
     @AppStorage("hasSeenDeletionToast") private var hasSeenDeletionToast = false
     @State private var showingOnboarding = false
 
+    // Cull Pro
+    @State private var store = SubscriptionStore()
+    @State private var filter = PhotoFilter.none
+    @State private var showingPaywall = false
+    @State private var showingFilters = false
+
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
@@ -85,11 +91,15 @@ struct ContentView: View {
                     case .noAccess:
                         noAccessView
                     case .empty:
-                        messageView(
-                            systemImage: "photo.on.rectangle",
-                            title: "No photos yet",
-                            message: "When you have photos in your library, you'll be able to sort them here."
-                        )
+                        if filter.isActive {
+                            noFilterMatchesView
+                        } else {
+                            messageView(
+                                systemImage: "photo.on.rectangle",
+                                title: "No photos yet",
+                                message: "When you have photos in your library, you'll be able to sort them here."
+                            )
+                        }
                     default:
                         finishedView
                     }
@@ -128,7 +138,23 @@ struct ContentView: View {
             }
         }
         .fullScreenCover(item: $previewAsset) { item in
-            PhotoPreviewView(asset: item.asset)
+            PhotoPreviewView(asset: item.asset, store: store)
+        }
+        .sheet(isPresented: $showingPaywall) {
+            PaywallView(store: store) {
+                showingFilters = true
+            }
+        }
+        .sheet(isPresented: $showingFilters) {
+            FilterView(current: filter) { newFilter in
+                apply(newFilter)
+            }
+        }
+        .onChange(of: store.isPro) { _, isPro in
+            // Subscription ended: go back to the whole library.
+            if !isPro && filter.isActive {
+                apply(.none)
+            }
         }
         .sheet(isPresented: $showingOnboarding, onDismiss: finishOnboarding) {
             // Closes with "Get started" or by swiping the sheet down.
@@ -162,17 +188,12 @@ struct ContentView: View {
     private var header: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                Image("CullName")
-                    .resizable()
-                    .renderingMode(.template)
-                    .scaledToFit()
-                    .foregroundStyle(.white)
-                    .frame(height: 30)
-                    .shadow(color: .black.opacity(0.35), radius: 4)
-                    .accessibilityLabel("Cull")
+                CulletteWordmark()
                     .accessibilityAddTraits(.isHeader)
 
                 Spacer()
+
+                filterButton
 
                 Button {
                     showingOnboarding = true
@@ -183,14 +204,75 @@ struct ContentView: View {
                         .shadow(color: .black.opacity(0.35), radius: 4)
                         .frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("How Cull works")
+                .accessibilityLabel("How Cullette works")
 
                 reviewButton
+            }
+
+            if filter.isActive && loadState == .ready && !isFinished {
+                activeFilterChip
             }
         }
         .padding(.horizontal, contentMargin)
         .padding(.top, 12)
         .padding(.bottom, 12)
+    }
+
+    /// Opens the filters for Cull Pro subscribers, or the Cull Pro screen
+    /// for everyone else. The sparkle marks it as a Pro feature.
+    private var filterButton: some View {
+        Button {
+            openFilters()
+        } label: {
+            Image(systemName: filter.isActive
+                  ? "line.3.horizontal.decrease.circle.fill"
+                  : "line.3.horizontal.decrease.circle")
+                .font(.system(size: 22))
+                .foregroundStyle(filter.isActive ? Color.cullOrange : .white)
+                .shadow(color: .black.opacity(0.35), radius: 4)
+                .frame(width: 44, height: 44)
+                .overlay(alignment: .topTrailing) {
+                    if !store.isPro {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Color.cullYellow)
+                            .shadow(color: .black.opacity(0.5), radius: 2)
+                            .offset(x: -2, y: 6)
+                    }
+                }
+        }
+        .accessibilityLabel(store.isPro ? "Filters" : "Filters, Cullette Pro feature")
+        .accessibilityValue(filter.isActive ? filter.summary : "")
+    }
+
+    /// Shows what the deck is filtered to. Tap to change, × to clear.
+    private var activeFilterChip: some View {
+        HStack(spacing: 6) {
+            Button {
+                showingFilters = true
+            } label: {
+                Label(filter.summary, systemImage: "line.3.horizontal.decrease")
+                    .lineLimit(1)
+            }
+            .accessibilityHint("Change filters")
+
+            Button {
+                apply(.none)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Clear filters")
+        }
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(.white)
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
+        .frame(minHeight: 32)
+        .background(.ultraThinMaterial, in: Capsule())
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var reviewButton: some View {
@@ -368,12 +450,15 @@ struct ContentView: View {
                     .accessibilityHidden(true)
 
                 VStack(spacing: 6) {
-                    Text("You're all done!")
+                    Text("You did it!")
                         .font(.system(.title, design: .rounded, weight: .bold))
                         .foregroundStyle(colorScheme == .dark ? Color.cullSand : Color.cullTeal)
 
-                    Text("You've gone through all \(photos.count) photos.")
+                    Text(filter.isActive
+                         ? "You've gone through all \(photos.count) photos in \(filter.summary)."
+                         : "You've gone through all \(photos.count) photos.")
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
 
                 // Session summary
@@ -412,6 +497,38 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                }
+
+                if filter.isActive {
+                    VStack(spacing: 10) {
+                        Button {
+                            showingFilters = true
+                        } label: {
+                            Label("Apply new filters", systemImage: "line.3.horizontal.decrease.circle")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity, minHeight: 50)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.cullTeal)
+
+                        Button {
+                            apply(.none)
+                        } label: {
+                            Text("Clear filters and see all photos")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .tint(tealAccent)
+                    }
+                } else {
+                    Button {
+                        openFilters()
+                    } label: {
+                        Label("Filter by year or type", systemImage: "sparkles")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.cullTeal)
                 }
 
                 HStack(spacing: 12) {
@@ -463,7 +580,7 @@ struct ContentView: View {
         VStack(spacing: 16) {
             messageView(
                 systemImage: "lock.circle",
-                title: "Cull needs access to your photos",
+                title: "Cullette needs access to your photos",
                 message: "Allow access in Settings so you can sort through your library. Nothing is deleted without your confirmation."
             )
             .frame(maxHeight: nil)
@@ -483,6 +600,34 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// Filters are on but nothing (left) matches.
+    private var noFilterMatchesView: some View {
+        VStack(spacing: 16) {
+            messageView(
+                systemImage: "line.3.horizontal.decrease.circle",
+                title: "No photos left here",
+                message: "Nothing else matches \(filter.summary). Try different filters."
+            )
+            .frame(maxHeight: nil)
+
+            Button {
+                showingFilters = true
+            } label: {
+                Text("Apply new filters")
+                    .font(.headline)
+                    .frame(minWidth: 220, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color.cullTeal)
+
+            Button("Clear filters") {
+                apply(.none)
+            }
+            .tint(tealAccent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private func messageView(systemImage: String, title: String, message: String) -> some View {
         VStack(spacing: 12) {
             Image(systemName: systemImage)
@@ -498,6 +643,22 @@ struct ContentView: View {
         }
         .padding(.horizontal, 32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - Filters
+
+    private func openFilters() {
+        if store.isPro {
+            showingFilters = true
+        } else {
+            showingPaywall = true
+        }
+    }
+
+    private func apply(_ newFilter: PhotoFilter) {
+        filter = newFilter
+        toast = nil
+        Task { await loadPhotos() }
     }
 
     // MARK: - Onboarding
@@ -580,9 +741,9 @@ struct ContentView: View {
             return
         }
 
+        let activeFilter = store.isPro ? filter : .none
         let fetched = await Task.detached(priority: .userInitiated) {
-            let result = PHAsset.fetchAssets(with: .image, options: nil)
-            return result.objects(at: IndexSet(integersIn: 0..<result.count)).shuffled()
+            activeFilter.fetchAssets().shuffled()
         }.value
 
         // Leave out anything already deleted this session, plus anything
