@@ -53,6 +53,28 @@ nonisolated struct PhotoFilter: Equatable {
 
     // MARK: - Fetching
 
+    /// The shuffled deck to swipe through. Run off the main thread.
+    ///
+    /// With no type chosen (the common case) this stays fast even for huge
+    /// libraries: photos are looked up one at a time as they're shown.
+    func makeDeck(excluding marked: [PHAsset], excludingIDs excludedIDs: Set<String>) -> AssetDeck {
+        if types.isEmpty {
+            let result = PHAsset.fetchAssets(with: .image, options: options(basePredicate()))
+            return AssetDeck(fetchResult: result, excluding: marked)
+        }
+        let markedIDs = Set(marked.map(\.localIdentifier))
+        return AssetDeck(assets: fetchAssets(), excludingIDs: excludedIDs.union(markedIDs))
+    }
+
+    /// How many photos match, for the "Show 240 photos" button.
+    func matchCount() -> Int {
+        if types.isEmpty {
+            // Apple counts without loading each photo.
+            return PHAsset.fetchAssets(with: .image, options: options(basePredicate())).count
+        }
+        return fetchAssets().count
+    }
+
     /// The photos that match, in library order. Run off the main thread.
     func fetchAssets() -> [PHAsset] {
         let base = basePredicate()
@@ -141,7 +163,8 @@ nonisolated struct PhotoFilter: Equatable {
         return predicates.isEmpty ? nil : NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
     }
 
-    private func dateRange() -> (start: Date, end: Date)? {
+    /// The exact window searched: start is included, end is not.
+    func dateRange() -> (start: Date, end: Date)? {
         let calendar = Calendar.current
 
         switch date {

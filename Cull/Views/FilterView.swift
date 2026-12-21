@@ -91,7 +91,7 @@ struct FilterView: View {
             // Small pause so rapid taps don't each trigger a count.
             try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
-            let count = await Task.detached { filter.fetchAssets().count }.value
+            let count = await Task.detached { filter.matchCount() }.value
             if !Task.isCancelled { matchCount = count }
         }
         .onChange(of: dateMode) { _, _ in syncDate() }

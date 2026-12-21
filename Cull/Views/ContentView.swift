@@ -11,7 +11,7 @@ struct ContentView: View {
     }
 
     @State private var loadState: LoadState = .loading
-    @State private var photos: [PHAsset] = []
+    @State private var photos: AssetDeck = .empty
     @State private var currentIndex = 0
 
     /// One entry per photo the user has gone past, in order. Drives Undo.
@@ -742,14 +742,13 @@ struct ContentView: View {
         }
 
         let activeFilter = store.isPro ? filter : .none
-        let fetched = await Task.detached(priority: .userInitiated) {
-            activeFilter.fetchAssets().shuffled()
+        // Leave out anything still waiting in review (and, for type filters,
+        // anything deleted this session) so it isn't shown twice.
+        let marked = markedForDeletion
+        let deleted = deletedIDs
+        photos = await Task.detached(priority: .userInitiated) {
+            activeFilter.makeDeck(excluding: marked, excludingIDs: deleted)
         }.value
-
-        // Leave out anything already deleted this session, plus anything
-        // still waiting in review, so it isn't shown twice.
-        let excluded = deletedIDs.union(markedForDeletion.map(\.localIdentifier))
-        photos = fetched.filter { !excluded.contains($0.localIdentifier) }
         currentIndex = 0
         history = []
         loadState = photos.isEmpty && markedForDeletion.isEmpty ? .empty : .ready
