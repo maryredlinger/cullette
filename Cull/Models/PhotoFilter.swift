@@ -57,10 +57,14 @@ nonisolated struct PhotoFilter: Equatable {
     ///
     /// With no type chosen (the common case) this stays fast even for huge
     /// libraries: photos are looked up one at a time as they're shown.
-    func makeDeck(excluding marked: [PHAsset], excludingIDs excludedIDs: Set<String>) -> AssetDeck {
+    func makeDeck(
+        excluding marked: [PHAsset],
+        excludingIDs excludedIDs: Set<String>,
+        firstPicked: (PHAsset) -> Void = { _ in }
+    ) -> AssetDeck {
         if types.isEmpty {
             let result = PHAsset.fetchAssets(with: .image, options: options(basePredicate()))
-            return AssetDeck(fetchResult: result, excluding: marked)
+            return AssetDeck(fetchResult: result, excluding: marked, firstPicked: firstPicked)
         }
         let markedIDs = Set(marked.map(\.localIdentifier))
         return AssetDeck(assets: fetchAssets(), excludingIDs: excludedIDs.union(markedIDs))

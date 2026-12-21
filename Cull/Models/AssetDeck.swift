@@ -23,19 +23,48 @@ nonisolated struct AssetDeck: RandomAccessCollection, @unchecked Sendable {
 
     /// A whole fetch result, shuffled, minus a few photos to leave out
     /// (ones already waiting in Review).
-    init(fetchResult: PHFetchResult<PHAsset>, excluding excluded: [PHAsset] = []) {
+    ///
+    /// The first photo is picked at random before anything else, and
+    /// `firstPicked` is called with it right away, so its image can start
+    /// loading while the rest of the deck is shuffled. It never repeats
+    /// later in the deck.
+    init(
+        fetchResult: PHFetchResult<PHAsset>,
+        excluding excluded: [PHAsset] = [],
+        firstPicked: (PHAsset) -> Void = { _ in }
+    ) {
         source = .fetchResult(fetchResult)
+
+        let count = fetchResult.count
+        guard count > 0 else {
+            order = []
+            return
+        }
 
         var skip = Set<Int>()
         for asset in excluded {
             let index = fetchResult.index(of: asset)
             if index != NSNotFound { skip.insert(index) }
         }
+        guard skip.count < count else {
+            order = []
+            return
+        }
 
-        let all = 0..<fetchResult.count
-        order = skip.isEmpty
-            ? Array(all).shuffled()
-            : all.filter { !skip.contains($0) }.shuffled()
+        // 1. Random first photo, available immediately.
+        var first = Int.random(in: 0..<count)
+        while skip.contains(first) {
+            first = Int.random(in: 0..<count)
+        }
+        firstPicked(fetchResult.object(at: first))
+
+        // 2. Everything else, shuffled, behind it.
+        skip.insert(first)
+        var rest = skip.count == 1
+            ? Array(0..<count).filter { $0 != first }
+            : (0..<count).filter { !skip.contains($0) }
+        rest.shuffle()
+        order = [first] + rest
     }
 
     /// A list of photos that's already been gathered (e.g. type filters).

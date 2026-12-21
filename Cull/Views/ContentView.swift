@@ -727,6 +727,12 @@ struct ContentView: View {
     // MARK: - Load Photos
 
     private func loadPhotos() async {
+        #if DEBUG
+        let started = Date()
+        func lap(_ label: String) {
+            print("⏱ \(label): \(String(format: "%.2f", Date().timeIntervalSince(started)))s")
+        }
+        #endif
         var status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
 
         if status == .notDetermined {
@@ -740,6 +746,9 @@ struct ContentView: View {
             loadState = .noAccess
             return
         }
+        #if DEBUG
+        lap("Access granted")
+        #endif
 
         let activeFilter = store.isPro ? filter : .none
         // Leave out anything still waiting in review (and, for type filters,
@@ -747,8 +756,23 @@ struct ContentView: View {
         let marked = markedForDeletion
         let deleted = deletedIDs
         photos = await Task.detached(priority: .userInitiated) {
-            activeFilter.makeDeck(excluding: marked, excludingIDs: deleted)
+            // A random first photo is picked before the rest of the deck is
+            // built, and its image starts loading immediately.
+            let deck = activeFilter.makeDeck(excluding: marked, excludingIDs: deleted) { first in
+                #if DEBUG
+                print("⏱ First photo picked: \(String(format: "%.2f", Date().timeIntervalSince(started)))s")
+                #endif
+                PhotoLoader.warmUp([first])
+            }
+            // Then the next few, all in the background. Doing this first
+            // touch of the library on the main thread froze the loading
+            // animation for seconds.
+            PhotoLoader.warmUp(Array(deck.dropFirst().prefix(3)))
+            return deck
         }.value
+        #if DEBUG
+        lap("Deck of \(photos.count) photos ready")
+        #endif
         currentIndex = 0
         history = []
         loadState = photos.isEmpty && markedForDeletion.isEmpty ? .empty : .ready

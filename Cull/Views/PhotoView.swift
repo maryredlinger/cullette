@@ -193,6 +193,10 @@ struct PhotoView: View {
         isSlow = false
         didFail = false
 
+        #if DEBUG
+        let started = Date()
+        #endif
+
         requestID = PhotoLoader.manager.requestImage(
             for: asset,
             targetSize: PhotoLoader.cardTargetSize,
@@ -205,6 +209,11 @@ struct PhotoView: View {
 
             DispatchQueue.main.async {
                 if let result {
+                    #if DEBUG
+                    if image == nil && isTop {
+                        print("⏱ Photo shown in \(String(format: "%.2f", Date().timeIntervalSince(started)))s\(degraded ? " (quick preview)" : "")")
+                    }
+                    #endif
                     // Don't replace a sharp image with a blurry one.
                     if image == nil || !degraded {
                         image = result
@@ -256,34 +265,40 @@ struct SkeletonCard: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shimmer = false
+
+    /// One sweep across the card, in seconds.
+    private let period: Double = 1.2
 
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(colorScheme == .dark ? Color.cullDarkSurface : Color.cullSand)
             .overlay {
                 if !reduceMotion {
-                    GeometryReader { geometry in
-                        LinearGradient(
-                            colors: [.clear, .white.opacity(colorScheme == .dark ? 0.06 : 0.35), .clear],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                        .frame(width: geometry.size.width * 0.6)
-                        .offset(x: shimmer ? geometry.size.width : -geometry.size.width * 0.6)
+                    // Driven by the clock rather than a one-time animation
+                    // started in onAppear, which SwiftUI can drop when the
+                    // screen appears while a sheet is still closing.
+                    TimelineView(.animation) { context in
+                        GeometryReader { geometry in
+                            let width = geometry.size.width
+                            let progress = context.date.timeIntervalSinceReferenceDate
+                                .truncatingRemainder(dividingBy: period) / period
+                            LinearGradient(
+                                colors: [.clear, .white.opacity(colorScheme == .dark ? 0.14 : 0.35), .clear],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                            .frame(width: width * 0.6)
+                            .offset(x: -width * 0.6 + progress * width * 1.6)
+                        }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                    .allowsHitTesting(false)
                 }
             }
             .overlay {
                 Image(systemName: "photo")
                     .font(.system(size: 36))
                     .foregroundStyle(Color.cullTeal.opacity(0.35))
-            }
-            .onAppear {
-                withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) {
-                    shimmer = true
-                }
             }
             .accessibilityLabel("Loading photo")
     }

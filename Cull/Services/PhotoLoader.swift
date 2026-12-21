@@ -9,15 +9,16 @@ import Photos
 /// resolution only once it reached the screen.
 enum PhotoLoader {
 
-    static let manager = PHCachingImageManager()
+    /// Thread-safe per Apple, so it's used from background threads too.
+    nonisolated(unsafe) static let manager = PHCachingImageManager()
 
     /// Large enough to look sharp full-screen on any iPhone, small enough
     /// to decode quickly. (The old code asked for the original file.)
-    static let cardTargetSize = CGSize(width: 2000, height: 2000)
+    nonisolated static let cardTargetSize = CGSize(width: 2000, height: 2000)
 
     static let thumbnailTargetSize = CGSize(width: 500, height: 500)
 
-    static var cardOptions: PHImageRequestOptions {
+    nonisolated static var cardOptions: PHImageRequestOptions {
         let options = PHImageRequestOptions()
         // Opportunistic delivers a quick low-res version first, then the
         // sharp one, so there is always something on screen.
@@ -40,27 +41,34 @@ enum PhotoLoader {
     private static var cachedAssets: [PHAsset] = []
 
     /// Keep the next few cards warm and let go of the ones we've passed.
+    /// The caching calls run in the background so they never stall
+    /// swiping or animations.
     static func prefetch(_ assets: [PHAsset]) {
         let newIDs = Set(assets.map(\.localIdentifier))
         let stale = cachedAssets.filter { !newIDs.contains($0.localIdentifier) }
+        cachedAssets = assets
 
-        if !stale.isEmpty {
-            manager.stopCachingImages(
-                for: stale,
-                targetSize: cardTargetSize,
-                contentMode: .aspectFit,
-                options: cardOptions
-            )
+        Task.detached(priority: .utility) {
+            if !stale.isEmpty {
+                manager.stopCachingImages(
+                    for: stale,
+                    targetSize: cardTargetSize,
+                    contentMode: .aspectFit,
+                    options: cardOptions
+                )
+            }
+            warmUp(assets)
         }
+    }
 
+    /// Starts loading these photos' images. Safe to call off the main thread.
+    nonisolated static func warmUp(_ assets: [PHAsset]) {
         manager.startCachingImages(
             for: assets,
             targetSize: cardTargetSize,
             contentMode: .aspectFit,
             options: cardOptions
         )
-
-        cachedAssets = assets
     }
 
     // MARK: - Storage Estimate

@@ -18,8 +18,8 @@ final class SubscriptionStore {
     /// Links shown on the paywall. Apple requires both before review.
     /// Apple's standard terms work until you have your own.
     static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    // TODO: Replace with Cull's own privacy policy page before submitting.
-    static let privacyURL = URL(string: "https://github.com/maryredlinger/cullette")!
+    /// Served by GitHub Pages from docs/privacy.html.
+    static let privacyURL = URL(string: "https://maryredlinger.github.io/cullette/privacy.html")!
 
     private(set) var product: Product?
     private(set) var isPro = false
