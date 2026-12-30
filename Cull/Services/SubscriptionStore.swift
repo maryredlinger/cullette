@@ -3,17 +3,19 @@ import StoreKit
 import SwiftUI
 import Observation
 
-/// Cull Pro subscription, handled entirely by Apple.
+/// Cullette Pro, a one-time purchase handled entirely by Apple.
 ///
-/// There's no account or server: the user subscribes with their Apple ID,
+/// There's no account or server: the user buys it once with their Apple ID,
 /// and Apple tells the app (with a signed, on-device check) whether that
-/// Apple ID currently has an active subscription.
+/// Apple ID owns it.
 @Observable
 final class SubscriptionStore {
 
     /// Must match the product created in App Store Connect
     /// (and in Cull.storekit for local testing).
-    static let productID = "com.cecala.cull.pro.monthly"
+    /// A non-consumable (one-time) purchase. It needs its own ID: App Store
+    /// Connect never lets an ID be reused, even the old subscription's.
+    static let productID = "com.cecala.cull.pro"
 
     /// Links shown on the paywall. Apple requires both before review.
     /// Apple's standard terms work until you have your own.
@@ -29,8 +31,8 @@ final class SubscriptionStore {
     private var updatesTask: Task<Void, Never>?
 
     init() {
-        // Renewals, cancellations, refunds and purchases made on another
-        // device all arrive here while the app is open.
+        // Refunds and purchases made on another device arrive here while
+        // the app is open.
         updatesTask = Task { [weak self] in
             for await update in Transaction.updates {
                 if case .verified(let transaction) = update {
@@ -43,10 +45,9 @@ final class SubscriptionStore {
         Task { await load() }
     }
 
-    /// "$0.99/month", or a fallback while the price loads.
+    /// "$2.99", or a fallback while the price loads.
     var priceText: String {
-        guard let product else { return "$0.99/month" }
-        return "\(product.displayPrice)/month"
+        product?.displayPrice ?? "$2.99"
     }
 
     func load() async {
@@ -64,7 +65,7 @@ final class SubscriptionStore {
         await refreshEntitlement()
     }
 
-    /// Asks Apple whether this Apple ID has an active Cull Pro subscription.
+    /// Asks Apple whether this Apple ID owns Cullette Pro (and it wasn't refunded).
     func refreshEntitlement() async {
         var active = false
 
@@ -79,7 +80,7 @@ final class SubscriptionStore {
         isPro = active || Self.debugUnlocked
     }
 
-    /// Returns true if the user is now subscribed.
+    /// Returns true if the user now owns Cullette Pro.
     ///
     /// Takes SwiftUI's purchase action (`@Environment(\.purchase)`) so
     /// StoreKit knows which screen to show its purchase sheet on. Calling
@@ -91,7 +92,7 @@ final class SubscriptionStore {
         guard let product else {
             #if DEBUG
             errorMessage = """
-            Couldn't find the subscription \(Self.productID).
+            Couldn't find the product \(Self.productID).
 
             Testing: run from Xcode (⌘R) with Edit Scheme → Run → Options → StoreKit Configuration set to Cull.storekit.
             """
@@ -129,7 +130,7 @@ final class SubscriptionStore {
         }
     }
 
-    /// Required by Apple: brings back a subscription after a reinstall or
+    /// Required by Apple: brings back the purchase after a reinstall or
     /// on a new phone (usually automatic, but this forces a check).
     func restore() async {
         do {
@@ -140,14 +141,14 @@ final class SubscriptionStore {
         await refreshEntitlement()
 
         if !isPro {
-            errorMessage = "No active Cullette Pro subscription was found for this Apple ID."
+            errorMessage = "No Cullette Pro purchase was found for this Apple ID."
         }
     }
 
     // MARK: - Debug
 
     /// Debug builds only: launch with `-CullDebugPro YES` to act as a
-    /// subscriber (handy when running outside Xcode, where the local
+    /// Pro owner (handy when running outside Xcode, where the local
     /// StoreKit test file isn't used).
     private static var debugUnlocked: Bool {
         #if DEBUG

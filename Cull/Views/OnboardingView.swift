@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Shown on first launch (and from the ? button) to explain how Cull works.
+/// Shown on first launch (and from the ? button) to explain how Cullette works.
 struct OnboardingView: View {
-    /// First launch says "Spin the wheel"; reopening from ? just says "Got it".
+    /// First launch says "Let's go"; reopening from ? just says "Got it".
     var isFirstLaunch = true
     let onDone: () -> Void
 
@@ -30,10 +30,10 @@ struct OnboardingView: View {
                         detail: "Keep the photo and move on."
                     )
                     step(
-                        systemImage: "hand.tap.fill",
+                        systemImage: "chevron.left.circle.fill",
                         color: accentTeal,
-                        title: "Tap a photo for full view",
-                        detail: "See the whole photo, uncropped. Pinch or double-tap to zoom in."
+                        title: "Tap the arrow for more",
+                        detail: "Share a photo, add it to Favorites, or drop it in an album. ✨ Cullette Pro"
                     )
                     step(
                         systemImage: "arrow.uturn.backward",
@@ -52,13 +52,14 @@ struct OnboardingView: View {
                 Button {
                     onDone()
                 } label: {
-                    Text(isFirstLaunch ? "Spin the wheel" : "Got it")
+                    Text(isFirstLaunch ? "Let's go" : "Got it")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Color.cullTeal)
-                .padding(.top, 8)
+                // Extra room so the button sits lower, apart from the steps.
+                .padding(.top, 44)
             }
             .padding(.horizontal, 28)
             .padding(.vertical, 24)

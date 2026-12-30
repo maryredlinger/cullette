@@ -5,7 +5,7 @@ import StoreKit
 struct PaywallView: View {
     let store: SubscriptionStore
     /// Called after a successful purchase, so the filters can open.
-    let onSubscribed: () -> Void
+    let onUnlocked: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.purchase) private var purchase
@@ -34,11 +34,11 @@ struct PaywallView: View {
                         feature(
                             systemImage: "calendar",
                             title: "Pick your year",
-                            detail: "Spin only 2020. Or last summer. Your call."
+                            detail: "Only 2020. Or just last summer. Your call."
                         )
                         feature(
                             systemImage: "camera.viewfinder",
-                            title: "Pick your poison",
+                            title: "Pick your type",
                             detail: "Just screenshots. Just selfies. Just the 40-shot burst of your cat."
                         )
                         feature(
@@ -49,7 +49,7 @@ struct PaywallView: View {
                         feature(
                             systemImage: "square.and.arrow.up",
                             title: "Keep the keepers",
-                            detail: "Text it, favorite it, or file it in an album without leaving the spin."
+                            detail: "Text it, favorite it, or file it in an album without missing a swipe."
                         )
                     }
 
@@ -58,7 +58,7 @@ struct PaywallView: View {
                             Task {
                                 if await store.purchase(using: purchase) {
                                     dismiss()
-                                    onSubscribed()
+                                    onUnlocked()
                                 }
                             }
                         } label: {
@@ -69,8 +69,8 @@ struct PaywallView: View {
                                     // Price stays on the button: Apple wants it
                                     // clear right where people tap to buy.
                                     VStack(spacing: 2) {
-                                        Text("Subscribe for fewer surprises")
-                                        Text(store.priceText)
+                                        Text("Unlock for fewer surprises")
+                                        Text("\(store.priceText) · one time")
                                             .font(.subheadline.weight(.medium))
                                             .opacity(0.85)
                                     }
@@ -92,9 +92,9 @@ struct PaywallView: View {
                         }
                         .tint(Color.cullSeafoam)
 
-                        // Apple requires the price, renewal terms, restore,
-                        // and terms/privacy links on the subscribe screen.
-                        Text("\(store.priceText), renews automatically until you cancel. Cancel anytime in Settings → Apple ID → Subscriptions.")
+                        // Apple requires the price, restore, and
+                        // terms/privacy links on the purchase screen.
+                        Text("Pay once, keep it forever. No subscription.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -106,7 +106,7 @@ struct PaywallView: View {
                                     await store.restore()
                                     if store.isPro {
                                         dismiss()
-                                        onSubscribed()
+                                        onUnlocked()
                                     }
                                 }
                             }

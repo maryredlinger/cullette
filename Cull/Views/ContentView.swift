@@ -25,10 +25,10 @@ struct ContentView: View {
     /// Photos actually removed from the library this session.
     @State private var deletedIDs: Set<String> = []
     @State private var deletedBytes: Int64 = 0
+    @State private var celebration: Celebration?
     @State private var markedBytes: Int64 = 0
 
     @State private var showingReview = false
-    @State private var previewAsset: IdentifiedAsset?
     @State private var requestedSwipe: SwipeDirection?
     /// True while the top photo is being dragged or flying off, so the
     /// next photo underneath is shown only then.
@@ -118,6 +118,27 @@ struct ContentView: View {
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: toast?.id)
+        .overlay {
+            if let celebration {
+                CelebrationView(celebration: celebration) {
+                    withAnimation(.easeOut(duration: 0.2)) { self.celebration = nil }
+                }
+                .id(celebration.id)
+                .transition(.opacity)
+            }
+        }
+        #if DEBUG
+        .onAppear {
+            // Launch with -CullPreviewCelebration YES to see the card.
+            if UserDefaults.standard.bool(forKey: "CullPreviewCelebration") {
+                celebration = Celebration(photoCount: 212, bytes: 1_400_000_000, sessionBytes: 3_100_000_000)
+            }
+            // Launch with -CullPreviewPaywall YES to open the Pro screen.
+            if UserDefaults.standard.bool(forKey: "CullPreviewPaywall") {
+                showingPaywall = true
+            }
+        }
+        #endif
         .task(id: toast?.id) {
             guard toast != nil else { return }
             try? await Task.sleep(for: .seconds(3.5))
@@ -131,14 +152,13 @@ struct ContentView: View {
             ReviewView(markedForDeletion: $markedForDeletion) { deleted, bytes in
                 deletedIDs.formUnion(deleted.map(\.localIdentifier))
                 deletedBytes += bytes
-                toast = ToastMessage(
-                    text: "Deleted \(deleted.count) photo\(deleted.count == 1 ? "" : "s"). Recoverable from Recently Deleted for 30 days.",
-                    canUndo: false
+                toast = nil
+                celebration = Celebration(
+                    photoCount: deleted.count,
+                    bytes: bytes,
+                    sessionBytes: deletedBytes
                 )
             }
-        }
-        .fullScreenCover(item: $previewAsset) { item in
-            PhotoPreviewView(asset: item.asset, store: store)
         }
         .sheet(isPresented: $showingPaywall) {
             PaywallView(store: store) {
@@ -151,13 +171,13 @@ struct ContentView: View {
             }
         }
         .onChange(of: store.isPro) { _, isPro in
-            // Subscription ended: go back to the whole library.
+            // Pro was refunded: go back to the whole library.
             if !isPro && filter.isActive {
                 apply(.none)
             }
         }
         .sheet(isPresented: $showingOnboarding, onDismiss: finishOnboarding) {
-            // Closes with "Get started" or by swiping the sheet down.
+            // Closes with its button or by swiping the sheet down.
             OnboardingView(isFirstLaunch: !hasSeenOnboarding) {
                 showingOnboarding = false
             }
@@ -218,7 +238,7 @@ struct ContentView: View {
         .padding(.bottom, 12)
     }
 
-    /// Opens the filters for Cull Pro subscribers, or the Cull Pro screen
+    /// Opens the filters for Cullette Pro owners, or the Cullette Pro screen
     /// for everyone else. The sparkle marks it as a Pro feature.
     private var filterButton: some View {
         Button {
@@ -316,13 +336,16 @@ struct ContentView: View {
 
     // MARK: - Deck
 
-    /// Full-screen photo with the header and buttons floating on top.
+    /// Header on top, the photo in the middle, buttons below. The photo is
+    /// shown whole in the space between, with Share / Favorite / Album on
+    /// its right edge.
     ///
     /// Two cards are stacked: the current photo, and the next one waiting
     /// underneath. Each keeps its identity as it moves from bottom to top,
     /// so the next photo is already loaded the moment it's revealed.
     private var deck: some View {
-        let current = photos[currentIndex].localIdentifier
+        let currentAsset = photos[currentIndex]
+        let current = currentAsset.localIdentifier
         let upcoming = Array(photos[currentIndex..<min(currentIndex + 2, photos.count)])
 
         return ZStack {
@@ -331,76 +354,94 @@ struct ContentView: View {
             Color.cullPhotoStage
                 .ignoresSafeArea()
 
-            ForEach(upcoming.reversed(), id: \.localIdentifier) { asset in
-                let isTop = asset.localIdentifier == current
-
-                PhotoView(
-                    asset: asset,
-                    isTop: isTop,
-                    requestedSwipe: $requestedSwipe,
-                    onSwipe: { handleSwipe($0) },
-                    onTap: { previewAsset = IdentifiedAsset(asset: asset) },
-                    onSkip: { record(.skip) },
-                    onMovingChange: { moving in
-                        if isTop { topIsMoving = moving }
-                    }
-                )
-                .opacity(isTop || topIsMoving ? 1 : 0)
-                .zIndex(isTop ? 1 : 0)
-                .transition(.identity)
-                .ignoresSafeArea()
-            }
-
-            // Fixed fades so the header and buttons read over any photo.
-            // They don't move with the photo.
-            VStack(spacing: 0) {
-                LinearGradient(
-                    colors: [.black.opacity(0.55), .black.opacity(0)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 180)
-
-                Spacer()
-
-                LinearGradient(
-                    colors: [.black.opacity(0), .black.opacity(0.6)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .frame(height: 220)
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .zIndex(2)
-
+            GeometryReader { geometry in
             VStack(spacing: 0) {
                 header
-                Spacer()
+                    .zIndex(2)
+
+                ZStack {
+                    ForEach(upcoming.reversed(), id: \.localIdentifier) { asset in
+                        let isTop = asset.localIdentifier == current
+
+                        PhotoView(
+                            asset: asset,
+                            isTop: isTop,
+                            requestedSwipe: $requestedSwipe,
+                            onSwipe: { handleSwipe($0) },
+                            onSkip: { record(.skip) },
+                            onMovingChange: { moving in
+                                if isTop { topIsMoving = moving }
+                            }
+                        )
+                        .opacity(isTop || topIsMoving ? 1 : 0)
+                        .zIndex(isTop ? 1 : 0)
+                        .transition(.identity)
+                    }
+                }
+                .padding(.horizontal, photoSideInset)
+                // The photo takes all the height between the two gaps.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Equal visible space above and below the photo. The header
+                // row already ends ~22pt below its text and icons (12 padding
+                // plus empty space inside its 44pt buttons), so nothing more
+                // is added on top.
+                .padding(.bottom, photoGap)
+                .overlay(alignment: .bottomTrailing) {
+                    DeckActionRail(
+                        asset: currentAsset,
+                        store: store,
+                        onLocked: { showingPaywall = true },
+                        onMessage: { toast = ToastMessage(text: $0, canUndo: false) }
+                    )
+                    .padding(.trailing, 8)
+                    .padding(.bottom, photoGap + 10)
+                }
+                .zIndex(1)
+
                 actionBar
+                    .zIndex(2)
+                    .padding(.bottom, bottomMargin(topSafeArea: geometry.safeAreaInsets.top))
             }
-            .zIndex(3)
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
+    }
+
+    /// Space under the X / heart buttons: half the space above the
+    /// "Cullette" header (the status bar, the header's 12pt top padding,
+    /// and the ~10pt of empty space at the top of its 44pt row). About
+    /// 42pt on an iPhone 17 Pro.
+    private func bottomMargin(topSafeArea: CGFloat) -> CGFloat {
+        (topSafeArea + 12 + 10) / 2
     }
 
     /// Placeholder shown while the library loads.
     private var loadingDeck: some View {
         ZStack {
-            SkeletonCard(cornerRadius: 0)
+            Color.cullPhotoStage
                 .ignoresSafeArea()
-                .overlay {
-                    Text("Loading your photos…")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .offset(y: 40)
-                }
 
+            GeometryReader { geometry in
             VStack(spacing: 0) {
                 header
-                Spacer()
+
+                SkeletonCard(cornerRadius: 18)
+                    .overlay {
+                        Text("Loading your photos…")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .offset(y: 40)
+                    }
+                    .padding(.horizontal, photoSideInset)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .padding(.bottom, photoGap)
+
                 actionBar
                     .disabled(true)
+                    .padding(.bottom, bottomMargin(topSafeArea: geometry.safeAreaInsets.top))
             }
+            }
+            .ignoresSafeArea(edges: .bottom)
         }
     }
 
@@ -435,8 +476,15 @@ struct ContentView: View {
                 requestedSwipe = .right
             }
         }
-        .padding(.bottom, 12)
     }
+
+    /// Space on each side of the photo.
+    private let photoSideInset: CGFloat = 10
+
+    /// Space between the photo and the buttons below. Matches the visible
+    /// space between the header and the photo (12pt padding plus ~10pt of
+    /// empty space at the bottom of the header's 44pt row).
+    private let photoGap: CGFloat = 22
 
     // MARK: - Finished
 

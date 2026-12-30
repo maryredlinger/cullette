@@ -1,43 +1,30 @@
 {
   "identifier": "C0D1E5A0",
   "nonRenewingSubscriptions": [],
-  "products": [],
+  "products": [
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "6700000002",
+      "localizations": [
+        {
+          "description": "Control what pops up in your roulette",
+          "displayName": "Cullette Pro",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.cecala.cull.pro",
+      "referenceName": "Cullette Pro",
+      "type": "NonConsumable"
+    }
+  ],
   "settings": {
     "_failTransactionsEnabled": false,
     "_locale": "en_US",
     "_storefront": "USA",
     "_storeKitErrors": []
   },
-  "subscriptionGroups": [
-    {
-      "id": "21500001",
-      "localizations": [],
-      "name": "Cullette Pro",
-      "subscriptions": [
-        {
-          "adHocOffers": [],
-          "codeOffers": [],
-          "displayPrice": "0.99",
-          "familyShareable": false,
-          "groupNumber": 1,
-          "internalID": "6700000001",
-          "introductoryOffer": null,
-          "localizations": [
-            {
-              "description": "Control what pops up in your roulette",
-              "displayName": "Cullette Pro",
-              "locale": "en_US"
-            }
-          ],
-          "productID": "com.cecala.cull.pro.monthly",
-          "recurringSubscriptionPeriod": "P1M",
-          "referenceName": "Cullette Pro Monthly",
-          "subscriptionGroupID": "21500001",
-          "type": "RecurringSubscription"
-        }
-      ]
-    }
-  ],
+  "subscriptionGroups": [],
   "version": {
     "major": 3,
     "minor": 0

@@ -1,12 +1,11 @@
 import SwiftUI
 import Photos
 
-/// The swipeable, full-screen photo card.
+/// The swipeable photo card.
 ///
-/// Portrait photos fill the whole screen edge to edge. Landscape photos
-/// would lose most of the picture if filled, so they're shown whole and
-/// centered. Only the picture itself moves when swiped (no background goes
-/// with it), revealing the next photo waiting underneath.
+/// Every photo is shown whole (never cropped or stretched), as large as it
+/// fits in the space between the header and the buttons. Only the picture
+/// itself moves when swiped, revealing the next photo waiting underneath.
 struct PhotoView: View {
     let asset: PHAsset
 
@@ -18,7 +17,6 @@ struct PhotoView: View {
     @Binding var requestedSwipe: SwipeDirection?
 
     let onSwipe: (SwipeDirection) -> Void
-    let onTap: () -> Void
     let onSkip: () -> Void
 
     /// Tells the parent when the card starts / stops moving, so it can
@@ -40,11 +38,7 @@ struct PhotoView: View {
     /// How far you have to drag before letting go counts as a decision.
     /// It was 30pt, which made accidental swipes easy.
     private let swipeThreshold: CGFloat = 110
-    /// Square edges at rest (full screen); rounded while being swiped so
-    /// it reads as a card lifting off.
-    private var cornerRadius: CGFloat {
-        offset == .zero && !isFlyingOut ? 0 : 36
-    }
+    private let cornerRadius: CGFloat = 18
 
     var body: some View {
         ZStack {
@@ -53,7 +47,7 @@ struct PhotoView: View {
             } else if didFail || isSlow {
                 loadProblem
             } else {
-                SkeletonCard(cornerRadius: 0)
+                SkeletonCard(cornerRadius: cornerRadius)
             }
         }
         .task(id: asset.localIdentifier) {
@@ -77,43 +71,23 @@ struct PhotoView: View {
     // MARK: - Card
 
     private func card(for image: UIImage) -> some View {
-        GeometryReader { geometry in
-            let isLandscape = image.size.width > image.size.height
-
-            Group {
-                if isLandscape {
-                    // Rounded corners hug the photo itself, not the screen.
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                } else {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                }
-            }
-            .frame(width: geometry.size.width, height: geometry.size.height)
-        }
-        .animation(.easeOut(duration: 0.2), value: cornerRadius)
+        // Rounded corners hug the photo itself, whatever its shape.
+        Image(uiImage: image)
+            .resizable()
+            .scaledToFit()
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         .offset(reduceMotion ? .zero : offset)
         .rotationEffect(.degrees(reduceMotion ? 0 : Double(offset.width / 22)))
         .opacity(reduceMotion && isFlyingOut ? 0 : 1)
         .contentShape(Rectangle())
-        .onTapGesture {
-            guard isTop, !isFlyingOut else { return }
-            onTap()
-        }
         .gesture(dragGesture, isEnabled: isTop)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(asset.accessibilityDescription)
-        .accessibilityHint("Swipe left to mark for deletion, or right to keep. Double-tap to see the full photo.")
+        .accessibilityHint("Swipe left to mark for deletion, or right to keep.")
         .accessibilityAddTraits(.isImage)
         .accessibilityAction(named: "Keep") { swipe(.right) }
         .accessibilityAction(named: "Mark for deletion") { swipe(.left) }
-        .accessibilityAction { onTap() }
     }
 
     private var dragGesture: some Gesture {
@@ -185,7 +159,10 @@ struct PhotoView: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(colorScheme == .dark ? Color.cullDarkSurface : Color.cullSand)
+        .background(
+            colorScheme == .dark ? Color.cullDarkSurface : Color.cullSand,
+            in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        )
     }
 
     private func loadImage() async {

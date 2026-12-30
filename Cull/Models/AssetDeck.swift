@@ -35,36 +35,39 @@ nonisolated struct AssetDeck: RandomAccessCollection, @unchecked Sendable {
     ) {
         source = .fetchResult(fetchResult)
 
-        let count = fetchResult.count
-        guard count > 0 else {
-            order = []
-            return
-        }
-
         var skip = Set<Int>()
         for asset in excluded {
             let index = fetchResult.index(of: asset)
             if index != NSNotFound { skip.insert(index) }
         }
-        guard skip.count < count else {
-            order = []
-            return
-        }
 
-        // 1. Random first photo, available immediately.
+        order = Self.shuffledOrder(count: fetchResult.count, skipping: skip) { first in
+            firstPicked(fetchResult.object(at: first))
+        }
+    }
+
+    /// Positions `0..<count`, minus `skip`, in random order.
+    ///
+    /// 1. A random first position is picked and handed to `firstPicked`
+    ///    right away (so its photo can start loading).
+    /// 2. Everything else is shuffled behind it. The first never repeats.
+    static func shuffledOrder(
+        count: Int,
+        skipping skip: Set<Int> = [],
+        firstPicked: (Int) -> Void = { _ in }
+    ) -> [Int] {
+        let available = skip.isEmpty ? count : (0..<count).filter { !skip.contains($0) }.count
+        guard available > 0 else { return [] }
+
         var first = Int.random(in: 0..<count)
         while skip.contains(first) {
             first = Int.random(in: 0..<count)
         }
-        firstPicked(fetchResult.object(at: first))
+        firstPicked(first)
 
-        // 2. Everything else, shuffled, behind it.
-        skip.insert(first)
-        var rest = skip.count == 1
-            ? Array(0..<count).filter { $0 != first }
-            : (0..<count).filter { !skip.contains($0) }
+        var rest = (0..<count).filter { $0 != first && !skip.contains($0) }
         rest.shuffle()
-        order = [first] + rest
+        return [first] + rest
     }
 
     /// A list of photos that's already been gathered (e.g. type filters).
