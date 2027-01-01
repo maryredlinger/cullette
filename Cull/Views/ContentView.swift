@@ -825,6 +825,18 @@ struct ContentView: View {
         history = []
         loadState = photos.isEmpty && markedForDeletion.isEmpty ? .empty : .ready
         prefetchUpcoming()
+        #if DEBUG
+        // Launch with -CullPreviewReview N to mark library positions N and up
+        // (counting from 1) and open Review, for App Store screenshots.
+        let reviewFrom = UserDefaults.standard.integer(forKey: "CullPreviewReview")
+        if reviewFrom > 0 && markedForDeletion.isEmpty {
+            let all = PHAsset.fetchAssets(with: .image, options: nil)
+            if reviewFrom <= all.count {
+                markedForDeletion = all.objects(at: IndexSet(integersIn: (reviewFrom - 1)..<all.count))
+                showingReview = true
+            }
+        }
+        #endif
     }
 }
 

@@ -52,6 +52,19 @@ struct PhotoView: View {
         }
         .task(id: asset.localIdentifier) {
             await loadImage()
+            #if DEBUG
+            // Launch with -CullPreviewSwipe left (or right) to freeze the
+            // top card mid-swipe, for App Store screenshots.
+            let previewX: CGFloat = switch UserDefaults.standard.string(forKey: "CullPreviewSwipe") {
+            case "left": -160
+            case "right": 160
+            default: 0
+            }
+            if isTop && previewX != 0 && offset == .zero {
+                onMovingChange(true)
+                offset = CGSize(width: previewX, height: 18)
+            }
+            #endif
         }
         .onDisappear {
             if let requestID {

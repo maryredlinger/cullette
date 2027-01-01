@@ -61,6 +61,17 @@ struct AssetDeckTests {
         #expect(order != Array(0..<20))
     }
 
+    @Test func preferredFirstComesFirst() {
+        let order = AssetDeck.shuffledOrder(count: 10, preferredFirst: 7)
+        #expect(order.first == 7)
+        #expect(Set(order) == Set(0..<10))
+    }
+
+    @Test func preferredFirstIgnoredWhenSkippedOrOutOfRange() {
+        #expect(AssetDeck.shuffledOrder(count: 5, skipping: [2], preferredFirst: 2).first != 2)
+        #expect(AssetDeck.shuffledOrder(count: 5, preferredFirst: 9).count == 5)
+    }
+
     @Test func emptyDeckHasNoPhotos() {
         #expect(AssetDeck.empty.isEmpty)
         #expect(AssetDeck.empty.count == 0)

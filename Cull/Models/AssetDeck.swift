@@ -41,7 +41,7 @@ nonisolated struct AssetDeck: RandomAccessCollection, @unchecked Sendable {
             if index != NSNotFound { skip.insert(index) }
         }
 
-        order = Self.shuffledOrder(count: fetchResult.count, skipping: skip) { first in
+        order = Self.shuffledOrder(count: fetchResult.count, skipping: skip, preferredFirst: Self.debugFirstPhoto) { first in
             firstPicked(fetchResult.object(at: first))
         }
     }
@@ -54,6 +54,7 @@ nonisolated struct AssetDeck: RandomAccessCollection, @unchecked Sendable {
     static func shuffledOrder(
         count: Int,
         skipping skip: Set<Int> = [],
+        preferredFirst: Int? = nil,
         firstPicked: (Int) -> Void = { _ in }
     ) -> [Int] {
         let available = skip.isEmpty ? count : (0..<count).filter { !skip.contains($0) }.count
@@ -63,11 +64,25 @@ nonisolated struct AssetDeck: RandomAccessCollection, @unchecked Sendable {
         while skip.contains(first) {
             first = Int.random(in: 0..<count)
         }
+        if let preferredFirst, (0..<count).contains(preferredFirst), !skip.contains(preferredFirst) {
+            first = preferredFirst
+        }
         firstPicked(first)
 
         var rest = (0..<count).filter { $0 != first && !skip.contains($0) }
         rest.shuffle()
         return [first] + rest
+    }
+
+    /// Debug builds only: launch with `-CullFirstPhoto N` to always start
+    /// on library position N (counting from 1). Used for App Store screenshots.
+    private static var debugFirstPhoto: Int? {
+        #if DEBUG
+        let n = UserDefaults.standard.integer(forKey: "CullFirstPhoto")
+        return n > 0 ? n - 1 : nil
+        #else
+        return nil
+        #endif
     }
 
     /// A list of photos that's already been gathered (e.g. type filters).
