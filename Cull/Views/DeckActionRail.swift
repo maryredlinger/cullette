@@ -68,7 +68,43 @@ struct DeckActionRail: View {
                 onMessage(message)
             }
         }
+        #if DEBUG
+        .task { await previewAlbumsIfAsked() }
+        #endif
     }
+
+    #if DEBUG
+    private static var didPreviewAlbums = false
+
+    /// Launch with -CullPreviewAlbums "Hikes:9,10,11|Pup:7" to make those
+    /// albums from library positions (counting from 1), if they don't exist
+    /// yet, and open Add to Album. For App Store screenshots.
+    private func previewAlbumsIfAsked() async {
+        guard !Self.didPreviewAlbums,
+              let spec = UserDefaults.standard.string(forKey: "CullPreviewAlbums") else { return }
+        Self.didPreviewAlbums = true
+
+        let all = PHAsset.fetchAssets(with: .image, options: nil)
+        let existing = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: nil)
+        var titles = Set<String>()
+        existing.enumerateObjects { album, _, _ in titles.insert(album.localizedTitle ?? "") }
+
+        for entry in spec.split(separator: "|") {
+            let parts = entry.split(separator: ":", maxSplits: 1)
+            let title = String(parts[0])
+            guard !titles.contains(title) else { continue }
+            let positions = parts.count > 1
+                ? parts[1].split(separator: ",").compactMap { Int($0) }.map { $0 - 1 }.filter { (0..<all.count).contains($0) }
+                : []
+            let assets = all.objects(at: IndexSet(positions))
+            try? await PHPhotoLibrary.shared().performChanges {
+                let request = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
+                request.addAssets(assets as NSArray)
+            }
+        }
+        showingAlbums = true
+    }
+    #endif
 
     /// How far off to the right the buttons wait when tucked away: past
     /// the screen edge.

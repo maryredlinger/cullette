@@ -41,7 +41,7 @@ nonisolated struct AssetDeck: RandomAccessCollection, @unchecked Sendable {
             if index != NSNotFound { skip.insert(index) }
         }
 
-        order = Self.shuffledOrder(count: fetchResult.count, skipping: skip, preferredFirst: Self.debugFirstPhoto) { first in
+        order = Self.shuffledOrder(count: fetchResult.count, skipping: skip, preferredFirst: Self.debugPhotos.first, thenPreferred: Array(Self.debugPhotos.dropFirst())) { first in
             firstPicked(fetchResult.object(at: first))
         }
     }
@@ -55,6 +55,7 @@ nonisolated struct AssetDeck: RandomAccessCollection, @unchecked Sendable {
         count: Int,
         skipping skip: Set<Int> = [],
         preferredFirst: Int? = nil,
+        thenPreferred: [Int] = [],
         firstPicked: (Int) -> Void = { _ in }
     ) -> [Int] {
         let available = skip.isEmpty ? count : (0..<count).filter { !skip.contains($0) }.count
@@ -71,17 +72,22 @@ nonisolated struct AssetDeck: RandomAccessCollection, @unchecked Sendable {
 
         var rest = (0..<count).filter { $0 != first && !skip.contains($0) }
         rest.shuffle()
-        return [first] + rest
+        // Positions asked to come next go right after the first, in order.
+        let next = thenPreferred.filter { rest.contains($0) }
+        rest.removeAll { next.contains($0) }
+        return [first] + next + rest
     }
 
-    /// Debug builds only: launch with `-CullFirstPhoto N` to always start
-    /// on library position N (counting from 1). Used for App Store screenshots.
-    private static var debugFirstPhoto: Int? {
+    /// Debug builds only: launch with `-CullFirstPhoto 15,9` to start on
+    /// library position 15 with 9 next (counting from 1). Used for App
+    /// Store screenshots, so the photo behind a swipe can be chosen too.
+    private static var debugPhotos: [Int] {
         #if DEBUG
-        let n = UserDefaults.standard.integer(forKey: "CullFirstPhoto")
-        return n > 0 ? n - 1 : nil
+        let spec = UserDefaults.standard.string(forKey: "CullFirstPhoto") ?? ""
+        return spec.split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+            .filter { $0 > 0 }.map { $0 - 1 }
         #else
-        return nil
+        return []
         #endif
     }
 

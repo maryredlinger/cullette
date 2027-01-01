@@ -4,6 +4,8 @@ import SwiftUI
 struct OnboardingView: View {
     /// First launch says "Let's go"; reopening from ? just says "Got it".
     var isFirstLaunch = true
+    /// Pro owners don't need the "✨ Cullette Pro" tag on paid features.
+    var isPro = false
     let onDone: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -33,17 +35,23 @@ struct OnboardingView: View {
                         systemImage: "chevron.left.circle.fill",
                         color: accentTeal,
                         title: "Tap the arrow for more",
-                        detail: "Share a photo, add it to Favorites, or drop it in an album. ✨ Cullette Pro"
+                        detail: "Share a photo, add it to Favorites, or drop it in an album." + (isPro ? "" : " ✨ Cullette Pro")
+                    )
+                    step(
+                        systemImage: "line.3.horizontal.decrease.circle.fill",
+                        color: .cullOrange,
+                        title: "Filter the deck",
+                        detail: "Only see one year, a date range, or just screenshots, selfies and more. Skip your Favorites too." + (isPro ? "" : "\u{00A0}✨\u{00A0}Cullette\u{00A0}Pro")
                     )
                     step(
                         systemImage: "arrow.uturn.backward",
-                        color: .cullOrange,
+                        color: accentTeal,
                         title: "Changed your mind?",
                         detail: "Tap Undo to bring back the last photo."
                     )
                     step(
                         systemImage: "checklist",
-                        color: accentTeal,
+                        color: .cullOrange,
                         title: "Review before deleting",
                         detail: "Check the photos you marked, then delete them. They go to Recently Deleted in Photos, where you can recover them for 30 days."
                     )

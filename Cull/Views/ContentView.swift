@@ -137,6 +137,11 @@ struct ContentView: View {
             if UserDefaults.standard.bool(forKey: "CullPreviewPaywall") {
                 showingPaywall = true
             }
+            // Launch with -CullPreviewFilters YES (and -CullDebugPro YES)
+            // to open the filters.
+            if UserDefaults.standard.bool(forKey: "CullPreviewFilters") {
+                showingFilters = true
+            }
         }
         #endif
         .task(id: toast?.id) {
@@ -178,7 +183,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingOnboarding, onDismiss: finishOnboarding) {
             // Closes with its button or by swiping the sheet down.
-            OnboardingView(isFirstLaunch: !hasSeenOnboarding) {
+            OnboardingView(isFirstLaunch: !hasSeenOnboarding, isPro: store.isPro) {
                 showingOnboarding = false
             }
         }
@@ -571,7 +576,7 @@ struct ContentView: View {
                     Button {
                         openFilters()
                     } label: {
-                        Label("Filter by year or type", systemImage: "sparkles")
+                        Label("Filter by year or type", systemImage: store.isPro ? "line.3.horizontal.decrease.circle" : "sparkles")
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 50)
                     }
@@ -826,13 +831,17 @@ struct ContentView: View {
         loadState = photos.isEmpty && markedForDeletion.isEmpty ? .empty : .ready
         prefetchUpcoming()
         #if DEBUG
-        // Launch with -CullPreviewReview N to mark library positions N and up
-        // (counting from 1) and open Review, for App Store screenshots.
-        let reviewFrom = UserDefaults.standard.integer(forKey: "CullPreviewReview")
-        if reviewFrom > 0 && markedForDeletion.isEmpty {
+        // Launch with -CullPreviewReview 3,8,12 to mark those library
+        // positions (counting from 1) and open Review, for App Store
+        // screenshots. A single number N marks N and everything after it.
+        if let spec = UserDefaults.standard.string(forKey: "CullPreviewReview"),
+           markedForDeletion.isEmpty {
             let all = PHAsset.fetchAssets(with: .image, options: nil)
-            if reviewFrom <= all.count {
-                markedForDeletion = all.objects(at: IndexSet(integersIn: (reviewFrom - 1)..<all.count))
+            let numbers = spec.split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+            let positions = numbers.count == 1 ? Array(numbers[0]...max(numbers[0], all.count)) : numbers
+            let indexes = IndexSet(positions.map { $0 - 1 }.filter { (0..<all.count).contains($0) })
+            if !indexes.isEmpty {
+                markedForDeletion = all.objects(at: indexes)
                 showingReview = true
             }
         }
